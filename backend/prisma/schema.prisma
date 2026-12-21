@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Prioridad {
+  High
+  Medium
+  Low
+}
+
+enum Estado {
+  Backlog
+  Todo
+  In_progress @map("In progress")
+  In_review   @map("In review")
+  Done
+}
+
+model Persona {
+  id                   String       @id @default(cuid())
+  nombre               String
+  rol                  String
+  unidad               String?
+  email                String?
+  disponibilidadSemanal Int
+  iniciativas          Iniciativa[]
+  tareas               Tarea[]
+  perfiles             Perfil[]
+}
+
+model Proyecto {
+  id          String      @id @default(cuid())
+  nombre      String
+  fechaInicio DateTime
+  fechaLimite DateTime
+  objetivo    String      @default("")
+  pilares     Pilar[]
+  conexiones  Conexion[]
+  metricas    Metrica[]
+  perfiles    Perfil[]
+  plantillas  Plantilla[]
+  lineasBase  LineaBase[]
+  planesSemana PlanSemana[]
+}
+
+model PlanSemana {
+  id         String   @id @default(cuid())
+  proyectoId String
+  semana     DateTime
+  filas      Json
+  creadoEn   DateTime @default(now())
+  proyecto   Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+
+  @@unique([proyectoId, semana])
+}
+
+model Perfil {
+  id           String       @id @default(cuid())
+  proyectoId   String
+  nombre       String
+  cantidad     Int          @default(1)
+  horasSemana  Int          @default(40)
+  dedicacion   Int          @default(100)
+  personaId    String?
+  proyecto     Proyecto     @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  persona      Persona?     @relation(fields: [personaId], references: [id], onDelete: SetNull)
+  asignaciones Asignacion[]
+  iniciativas  Iniciativa[]
+  registros    Registro[]
+
+  @@unique([proyectoId, personaId])
+}
+
+model Plantilla {
+  id         String   @id @default(cuid())
+  proyectoId String
+  nombre     String
+  etapas     Json
+  proyecto   Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+}
+
+model LineaBase {
+  id         String   @id @default(cuid())
+  proyectoId String
+  nombre     String
+  aprobadaEn DateTime @default(now())
+  snapshot   Json
+  proyecto   Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+}
+
+model Metrica {
+  id             String    @id @default(cuid())
+  proyectoId     String
+  nombre         String
+  meta           String
+  unidad         String    @default("")
+  vinculo        String    @default("")
+  definicion     String    @default("")
+  lineaBase      String    @default("")
+  fechaLineaBase DateTime?
+  fechaMeta      DateTime?
+  proyecto       Proyecto  @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+}
+
+model Pilar {
+  id          String      @id @default(cuid())
+  proyectoId  String
+  nombre      String
+  color       String
+  fecha       DateTime
+  proyecto    Proyecto    @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  iniciativas Iniciativa[]
+}
+
+model Iniciativa {
+  id             String     @id @default(cuid())
+  pilarId        String
+  codigo         String
+  nombre         String
+  estado         Estado     @default(Backlog)
+  prioridad      Prioridad  @default(Medium)
+  personaId      String?
+  perfilId       String?
+  externo        Boolean    @default(false)
+  orden          Int        @default(0)
+  espera         String?
+  esperaHasta    DateTime?
+  start          DateTime
+  end            DateTime
+  progress       Float      @default(0)
+  horasEstimadas Int        @default(0)
+  pilar          Pilar      @relation(fields: [pilarId], references: [id], onDelete: Cascade)
+  persona        Persona?   @relation(fields: [personaId], references: [id])
+  perfil         Perfil?    @relation(fields: [perfilId], references: [id])
+  tareas         Tarea[]
+  salientes      Conexion[] @relation("from")
+  entrantes      Conexion[] @relation("to")
+}
+
+model Tarea {
+  id              String    @id @default(cuid())
+  iniciativaId    String
+  titulo          String
+  done            Boolean   @default(false)
+  horas           Int       @default(0)
+  personaId       String?
+  externa         Boolean   @default(false)
+  actor           String?
+  diasEspera      Int       @default(0)
+  esHito          Boolean   @default(false)
+  espera          String?
+  esperaHasta     DateTime?
+  estado          String   @default("Pendiente")
+  desbloqueada    Boolean  @default(false)
+  iniciadaEn      DateTime?
+  completadaEn    DateTime?
+  planner_task_id String?
+  iniciativa      Iniciativa @relation(fields: [iniciativaId], references: [id], onDelete: Cascade)
+  persona         Persona?   @relation(fields: [personaId], references: [id])
+  subtareas       Subtarea[]
+  asignaciones    Asignacion[]
+  registros       Registro[]
+  salientes       RelacionActividad[] @relation("fromTarea")
+  entrantes       RelacionActividad[] @relation("toTarea")
+}
+
+model Asignacion {
+  id       String @id @default(cuid())
+  tareaId  String
+  perfilId String
+  horas    Int    @default(0)
+  tarea    Tarea  @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  perfil   Perfil @relation(fields: [perfilId], references: [id], onDelete: Cascade)
+
+  @@unique([tareaId, perfilId])
+}
+
+model Registro {
+  id       String   @id @default(cuid())
+  tareaId  String
+  perfilId String
+  semana   DateTime
+  horas    Float    @default(0)
+  motivo   String?
+  tarea    Tarea    @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  perfil   Perfil   @relation(fields: [perfilId], references: [id], onDelete: Cascade)
+
+  @@unique([tareaId, perfilId, semana])
+}
+
+model RelacionActividad {
+  id         String @id @default(cuid())
+  fromTareaId String
+  toTareaId   String
+  holgura     Int   @default(0)
+  from       Tarea  @relation("fromTarea", fields: [fromTareaId], references: [id], onDelete: Cascade)
+  to         Tarea  @relation("toTarea", fields: [toTareaId], references: [id], onDelete: Cascade)
+
+  @@unique([fromTareaId, toTareaId])
+}
+
+model Subtarea {
+  id      String @id @default(cuid())
+  tareaId String
+  titulo  String
+  done    Boolean @default(false)
+  tarea   Tarea  @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+}
+
+model Conexion {
+  id               String    @id @default(cuid())
+  proyectoId       String
+  fromIniciativaId String
+  toIniciativaId   String
+  holgura          Int    @default(0)
+  proyecto         Proyecto  @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  from             Iniciativa @relation("from", fields: [fromIniciativaId], references: [id], onDelete: Cascade)
+  to               Iniciativa @relation("to", fields: [toIniciativaId], references: [id], onDelete: Cascade)
+
+  @@unique([fromIniciativaId, toIniciativaId])
+}

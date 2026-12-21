@@ -1,0 +1,2 @@
+ALTER TABLE "Tarea" ADD COLUMN "estado" TEXT NOT NULL DEFAULT 'Pendiente';
+ALTER TABLE "Tarea" ADD COLUMN "desbloqueada" BOOLEAN NOT NULL DEFAULT false;

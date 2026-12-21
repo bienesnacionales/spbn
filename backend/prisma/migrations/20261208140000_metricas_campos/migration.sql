@@ -1,0 +1,6 @@
+ALTER TABLE "Metrica"
+  ADD COLUMN "vinculo" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN "definicion" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN "lineaBase" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN "fechaLineaBase" TIMESTAMP(3),
+  ADD COLUMN "fechaMeta" TIMESTAMP(3);
